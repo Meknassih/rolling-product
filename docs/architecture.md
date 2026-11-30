@@ -1,0 +1,59 @@
+# Architecture
+
+## Rendering
+- `app/page.tsx` renders a single client component (`'use client'`). The app has no server data, API routes or server actions.
+- IndexedDB is only accessed in effects or event handlers, never during render, so prerendering stays safe.
+
+## Folder layout
+```
+app/                    layout, page, globals.css (Tailwind v4 @theme tokens, dark only)
+components/
+  timeline/             Timeline.tsx (SVG root, zoom/pan), BalanceChart, StockLane, MonthStrip, Markers, Axis
+  panels/               ContainerForm, SettingsPanel, MonthOverridesTable, StockEventCard, ScenarioList, Toolbar, ConfirmDialog
+lib/
+  engine/               pure TS: types.ts, dates.ts, derive.ts (container dates/amounts), simulate.ts, autoplan.ts
+  engine/__tests__/     Vitest specs
+  storage/              db.ts (idb), schema.ts (zod), importExport.ts
+  state/                store (useSyncExternalStore or useReducer + context): active scenario, selection, view range
+```
+
+## State
+- A single store holds three things: the scenario list, the active scenario, and UI state (selected container id, view range, drag preview).
+- The projection is computed from the active scenario using `useMemo` in the timeline. It is never stored.
+- During a drag, a **preview** copy of the container is fed to `simulate`. On pointer up it is committed to the store, and the store saves it.
+
+## Storage (IndexedDB via `idb`)
+- Database `rolling-product`, version 1.
+  - Object store `scenarios`, with key `id` and the whole `Scenario` as the value.
+  - Object store `meta`, holding `activeScenarioId`.
+- Writes are debounced to about 300 ms. Each scenario carries a `schemaVersion`, and migrations live in `schema.ts`.
+- **Wipe:** close the connection, `indexedDB.deleteDatabase('rolling-product')`, then reset the store to one empty default scenario.
+
+## Import / export
+- Export format: `{ app: "rolling-product", schemaVersion, exportedAt, scenarios: Scenario[] }`, downloaded as `rolling-product-YYYY-MM-DD.json`.
+- Import:
+  - Validate the file with zod.
+  - Imported scenarios are **added** with new ids and never overwrite existing ones. If a name already exists, add a suffix "(imported)".
+  - If validation fails, show which fields failed and change nothing.
+
+## Rendering the timeline
+- Custom SVG built on `d3-scale` (`scaleUtc` for x, `scaleLinear` for y) and `d3-time` for ticks. It uses no charting library and no d3 DOM manipulation: React renders all the SVG.
+- The balance line is a single `<path>`. When zoomed out, decimate it to about one point per pixel column.
+- Measure the timeline width with `ResizeObserver`.
+
+## Testing
+- Use **Vitest** for `lib/engine`. Each rule in `docs/domain-model.md` gets at least one test, including:
+  - FIFO across lots.
+  - Lost sales on a stock-out.
+  - Payment offsets.
+  - FX conversion.
+  - Charges on the 1st of the month (none for a start month that begins after the 1st).
+  - Cash-in delayed by the payment terms.
+  - Payments before `startDate` skipped.
+  - Auto-plan: latest order date, the `late` flag, manual containers kept, and termination when the rate or template cartons are 0.
+  - Input clamping: no NaN or Infinity in the projection.
+  - `timeToTarget`, and `requiredCartonsPerWeek` "unreachable" when the margin is ≤ 0.
+- UI is verified manually with `npm run dev`. There are no E2E tests for now.
+
+## Dependencies to add
+`d3-scale`, `d3-time`, `idb`, `zod` (runtime); `vitest`, `@types/d3-scale`, `@types/d3-time` (dev).

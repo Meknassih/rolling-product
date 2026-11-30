@@ -1,0 +1,81 @@
+# Timeline UI
+
+## Layout (top → bottom)
+1. **Toolbar:**
+   - **Scenario list** (new, duplicate, rename, delete):
+     - Each entry's main label is its **time to target** (e.g. "Target in 7 months · Jun 2027", or "Target not reached").
+     - Below it: the optional name and metadata (containers count, min balance, last updated).
+     - There is no comparison view.
+   - Add container: created from the container template, ordered at the date in the center of the current view. Double-clicking empty timeline space also adds one, ordered on that date.
+   - Auto-plan, showing the resulting interval in weeks and the required vs current cartons/week.
+   - Export JSON, Import JSON.
+   - **Wipe all data.** It asks for confirmation, deletes the IndexedDB database, and reloads with an empty default scenario.
+2. **Timeline:** full window width, no side margins, about 50 vh tall. Its lanes, sharing one x axis:
+   - **Balance chart:** daily cash balance line, with the area below 0 € tinted red. A second, dimmer line shows `capitalTied` (capital held up).
+   - **Stock lane:** thin area showing cartons in stock, with the safety-stock threshold drawn as a dashed line.
+   - **Month strip:** one cell per month showing its net cash flow, green if ≥ target and red if < target.
+   - **Axis:** month gridlines. Day ticks are added when zoomed in far enough.
+   - The y scales of the balance chart and the stock lane fit the data in the visible range.
+3. **Collapsible "Settings" panel** (collapsed by default). It edits the starting values and every default from `domain-model.md` → Settings:
+   - Start date, horizon, starting cash, target, monthly charges, sales rate.
+   - FX rate, safety stock, customer payment days.
+   - Lead times and payment schedule.
+   - Container template.
+   - Initial stock lots (add/remove).
+4. **Detail panel:** the editable form for the selected container. With nothing selected, it shows the monthly overrides table instead (charges and cartons/week per month).
+
+- **Desktop only.** There is no mobile or touch layout.
+- **Startup:**
+  - Show a simple loading state until IndexedDB has been read.
+  - The app starts **empty**: one unnamed scenario with zero defaults and no containers.
+  - The initial view shows the whole horizon.
+
+## Zoom & pan
+- The mouse wheel zooms only while the pointer is over the timeline. Zoom is anchored on the cursor date.
+  - Attach the listener with `addEventListener('wheel', …, { passive: false })` and call `preventDefault`. React's `onWheel` is passive and can't block page scroll.
+- The visible span runs from **14 days** (most zoomed in) to **3 years** (most zoomed out). The view can't go before `startDate − 30 days` or after the horizon + 30 days.
+- Dragging empty timeline space pans the view.
+- The view range is kept in UI state. It is not saved.
+
+## Markers
+Each marker is a vertical line across the balance chart and stock lane, with a grab handle and an icon at the top. Every marker type has its own color.
+
+| Marker | Visible | Drag effect |
+|---|---|---|
+| Order | always | Moves the whole container: `orderDate` changes and every other marker follows. |
+| Arrival | always | Changes the container's `transitDays`. |
+| Departure | when selected | Changes `productionDays`. Arrival moves with it because transit is kept. |
+| Deposit | when selected | Changes `depositOffsetDays` (relative to order). |
+| Balance payment | when selected | Changes `balanceOffsetDays` (relative to departure). |
+| Freight payment | when selected | Changes `freightOffsetDays` (relative to arrival). |
+| Duty payment | when selected | Changes `dutyOffsetDays` (relative to arrival). |
+| Stock-out / low stock | always | Read-only (computed). |
+
+- When a container is selected, a faint band from order to arrival highlights it.
+- **Same-day markers:** when several markers fall on the same day (e.g. deposit on order, freight and duty on arrival), their handles are stacked vertically so each one can be grabbed. The lines stay on top of each other.
+- **Constraints:**
+  - Drags snap to whole days.
+  - Departure can't be before the order.
+  - Arrival can't be before the departure.
+  - Payment offsets may be negative.
+- **Live feedback:** the projection is recomputed on every pointer move while dragging, so the balance, stock and month strip update live. Data is saved to IndexedDB only on pointer up.
+- Dragging or editing a container sets its `autoPlanned` flag to `false`.
+- A tooltip next to the cursor shows the date and amount during a drag.
+- Use pointer events with `setPointerCapture` so the drag continues outside the SVG.
+
+## Selection & form
+- Clicking an Order or Arrival marker selects that container and reveals its inner markers.
+- Clicking an inner marker (deposit, departure, balance, freight, duty) keeps the selection and focuses the matching field in the form.
+- Clicking a stock-out or low-stock marker shows a read-only card in the detail panel: date, stock level, cartons lost until the next arrival.
+- Clicking empty space (without dragging) deselects it. `Esc` also deselects.
+- The form shows every container field from `domain-model.md`:
+  - Override fields display the inherited default as a placeholder and have a "reset to default" action.
+  - Computed values are read-only: arrival date, landed cost per carton, EUR amount of each payment, and margin per carton.
+- Edits apply live (debounced save). There is also a delete-container button.
+
+## Visual
+- **Dark theme only.**
+- Tokens are defined in `app/globals.css` under `@theme`.
+- No light-mode media query and no `dark:` variants.
+- Use the `fr-FR` number format with €, and US$ for USD inputs.
+- UI text is in English.
