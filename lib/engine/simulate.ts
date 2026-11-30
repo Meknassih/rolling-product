@@ -8,7 +8,8 @@ import {
   sanitizeStockLot,
   type MonthOverrides,
 } from "./derive";
-import type { DailyPoint, DailySimulation, DerivedContainer, Scenario } from "./types";
+import { buildProjection } from "./projection";
+import type { DailyPoint, DailySimulation, DerivedContainer, Projection, Scenario } from "./types";
 
 /** Below this, carton and money residues from float arithmetic are treated as 0. */
 const EPS = 1e-9;
@@ -147,4 +148,9 @@ export function simulateDaily(scenario: Scenario): DailySimulation {
   }
 
   return { startDay, endDay, safetyStock, daily, derived, lostCartons, lostRevenue, receivablesAtEnd };
+}
+
+/** Full projection: daily series, monthly rows, events and summary. */
+export function simulate(scenario: Scenario): Projection {
+  return buildProjection(scenario, simulateDaily(scenario));
 }

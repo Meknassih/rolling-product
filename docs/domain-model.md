@@ -116,12 +116,16 @@ Within a day the order is: arrivals, charges, payments, sales, then cash-ins (so
 
 ### Projection output
 - Daily series: `{ day, balance, stock, capitalTied, cashIn, cashOut, sold, lost }`.
-- Monthly rows: `{ month, cashIn, cashOut, charges, netCashFlow, vsTarget, cartonsSold, lostCartons, minBalance, maxCapitalTied }`. `netCashFlow` includes charges.
+- Monthly rows: `{ month, cashIn, cashOut, charges, netCashFlow, vsTarget, cartonsSold, lostCartons, minBalance, maxCapitalTied }`. `netCashFlow` includes charges (`cashOut` already contains them; `charges` is the part of `cashOut` that is charges). One row per calendar month the simulation touches; partial first and last months cover only the simulated days.
 - Events:
   - Container events `order | deposit | departure | balance | freight | duty | arrival`, each with `{containerId, day, amount?}`.
   - Stock events `stockout | lowStock`. They are emitted only when the state changes: stock reaches 0 while demand > 0, or stock drops below the safety stock threshold (see Settings).
+    - The stock state of each day is `out` (stock 0 and demand > 0 that day, even if the demand was fully met), `low` (stock < threshold) or `ok`. An event fires when the state changes to `out` (`stockout`) or to `low` (`lowStock`, also after an arrival that ends a stock-out but stays under the threshold). Once `out`, a day with stock 0 and no demand (0-rate month) stays `out`, so the same stock-out doesn't fire twice.
+    - With a threshold of 0, `lowStock` never fires.
 - Summary:
   - **`timeToTarget`**: the first month whose `netCashFlow` ≥ `targetMonthlyCashFlow`, as a month and a count of months from the start. It is `null` ("not reached") if no month reaches the target.
+    - `monthsFromStart` is the month index: the start month is 0 ("Target in 7 months · Jun 2027" for a Nov 2026 start).
+    - **Decided:** a partial start month (`startDate` after the 1st) appears in the monthly rows but never counts as reaching the target.
   - `minBalance` and its date.
   - Peak `capitalTied` and its date.
   - `requiredCartonsPerWeek` (see below).
@@ -132,10 +136,10 @@ Ordering cannot raise sales above the global rate. It only prevents stock-outs. 
 ```
 avgMarginPerCarton     = weighted avg (by cartons) over containers of (salePricePerCarton − landedCostPerCarton)
                          (no containers → initial stock lots; none either → container template)
-avgMonthlyCharges      = average over the horizon months of the effective charges (overrides included)
+avgMonthlyCharges      = average over the horizon months (every month the simulation touches) of the effective charges (overrides included)
 requiredCartonsPerWeek = (targetMonthlyCashFlow + avgMonthlyCharges) / avgMarginPerCarton × 12 / 52
 ```
-If `avgMarginPerCarton` ≤ 0, the result is "unreachable" instead of a number.
+Only valid containers count, and lots with 0 cartons are ignored. If `avgMarginPerCarton` ≤ 0, or there is nothing to average (the fallback template has 0 cartons), the result is "unreachable" instead of a number.
 Show it next to the current rate. If the required rate is above the current rate, the target cannot be reached on average, whatever the ordering plan.
 
 ## Auto-plan (`autoPlan(scenario) → Container[]`)
