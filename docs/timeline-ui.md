@@ -78,4 +78,5 @@ Each marker is a vertical line across the balance chart and stock lane, with a g
 - Tokens are defined in `app/globals.css` under `@theme`.
 - No light-mode media query and no `dark:` variants.
 - Use the `fr-FR` number format with €, and US$ for USD inputs.
+- Number inputs accept fr-FR (`1 234,5`) and plain (`1234.5`) input. Valid edits apply live; invalid ones show an error under the field, are not applied, and the field reverts to the stored value on blur. Optional override fields accept a blank value, meaning "use the default" (shown as the placeholder).
 - UI text is in English.

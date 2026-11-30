@@ -10,7 +10,10 @@ app/                    layout, page, globals.css (Tailwind v4 @theme tokens, da
 components/
   timeline/             Timeline.tsx (SVG root, zoom/pan), BalanceChart, StockLane, MonthStrip, Markers, Axis
   panels/               ContainerForm, SettingsPanel, MonthOverridesTable, StockEventCard, ScenarioList, Toolbar, ConfirmDialog
+  ui/                   shared inputs (number/money/percent/date/text fields, buttons)
 lib/
+  format.ts             fr-FR number, money (€, US$), percent, month and date formatting; fr-FR number parsing
+  inputRules.ts         input rules from domain-model.md, shared by every form
   engine/               pure TS: types.ts, dates.ts, derive.ts (container dates/amounts), simulate.ts, autoplan.ts
   engine/__tests__/     Vitest specs
   storage/              db.ts (idb), schema.ts (zod), importExport.ts
