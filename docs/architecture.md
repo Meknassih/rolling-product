@@ -14,13 +14,16 @@ lib/
   engine/               pure TS: types.ts, dates.ts, derive.ts (container dates/amounts), simulate.ts, autoplan.ts
   engine/__tests__/     Vitest specs
   storage/              db.ts (idb), schema.ts (zod), importExport.ts
-  state/                store (useSyncExternalStore or useReducer + context): active scenario, selection, view range
+  state/                reducer.ts (pure reducer, actions), store.ts (external store + useSyncExternalStore hook),
+                        persist.ts (IndexedDB wiring: startup load, debounced saves)
 ```
 
 ## State
 - A single store holds three things: the scenario list, the active scenario, and UI state (selected container id, view range, drag preview).
 - The projection is computed from the active scenario using `useMemo` in the timeline. It is never stored.
 - During a drag, a **preview** copy of the container is fed to `simulate`. On pointer up it is committed to the store, and the store saves it.
+- The reducer is pure: the current time, today's date and the id generator are injected, so every action is unit-tested.
+- Persistence subscribes to the store and saves each scenario whose object changed (by reference), debounced to 300 ms, plus a flush on `pagehide`. UI-only changes (selection, view range, drag preview) write nothing.
 
 ## Storage (IndexedDB via `idb`)
 - Database `rolling-product`, version 1.
