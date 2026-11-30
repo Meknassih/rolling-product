@@ -33,7 +33,7 @@ lib/
   - Object store `scenarios`, with key `id` and the whole `Scenario` as the value.
   - Object store `meta`, holding `activeScenarioId`.
 - Writes are debounced to about 300 ms. Each scenario carries a `schemaVersion`, and migrations live in `schema.ts`.
-- **Wipe:** close the connection, `indexedDB.deleteDatabase('rolling-product')`, then reset the store to one empty default scenario.
+- **Wipe:** drop the pending debounced saves (so nothing re-creates the old data), close the connection, `indexedDB.deleteDatabase('rolling-product')`, then reset the store to one empty default scenario and save it. The page is not reloaded.
 
 ## Import / export
 - Export format: `{ app: "rolling-product", schemaVersion, exportedAt, scenarios: Scenario[] }`, downloaded as `rolling-product-YYYY-MM-DD.json`.
@@ -41,6 +41,8 @@ lib/
   - Validate the file with zod.
   - Imported scenarios are **added** with new ids and never overwrite existing ones. If a name already exists, add a suffix "(imported)".
   - If validation fails, show which fields failed and change nothing.
+  - The file's `schemaVersion` may not be newer than the app's. Each scenario goes through `migrate()` before validation.
+  - The first imported scenario becomes the active one.
 
 ## Rendering the timeline
 - Custom SVG built on `d3-scale` (`scaleUtc` for x, `scaleLinear` for y) and `d3-time` for ticks. It uses no charting library and no d3 DOM manipulation: React renders all the SVG.

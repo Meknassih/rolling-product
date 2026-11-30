@@ -9,7 +9,8 @@
    - Add container: created from the container template, ordered at the date in the center of the current view. Double-clicking empty timeline space also adds one, ordered on that date.
    - Auto-plan, showing the resulting interval in weeks and the required vs current cartons/week.
    - Export JSON, Import JSON.
-   - **Wipe all data.** It asks for confirmation, deletes the IndexedDB database, and reloads with an empty default scenario.
+   - **Wipe all data.** It asks for confirmation, deletes the IndexedDB database, and resets to an empty default scenario.
+   - The auto-plan result shows "Order every N weeks" and the number of late containers. The required vs current cartons/week is always shown next to it (red when the required rate is above the current one or unreachable).
 2. **Timeline:** full window width, no side margins, about 50 vh tall. Its lanes, sharing one x axis:
    - **Balance chart:** daily cash balance line, with the area below 0 € tinted red. A second, dimmer line shows `capitalTied`: money already paid for goods not in stock yet (see `domain-model.md`). Stock is not tied-up capital.
    - **Stock lane:** thin area showing cartons in stock, with the safety stock threshold drawn as a flat dashed line (it doesn't change with the monthly overrides).
