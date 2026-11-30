@@ -33,7 +33,7 @@
 ## Zoom & pan
 - The mouse wheel zooms only while the pointer is over the timeline. Zoom is anchored on the cursor date.
   - Attach the listener with `addEventListener('wheel', …, { passive: false })` and call `preventDefault`. React's `onWheel` is passive and can't block page scroll.
-- The visible span runs from **14 days** (most zoomed in) to **3 years** (most zoomed out). The view can't go before `startDate − 30 days` or after the horizon + 30 days.
+- The visible span runs from **14 days** (most zoomed in) to **3 years** (3 × 365 days, most zoomed out). The view can't go before `startDate − 30 days` or after the horizon + 30 days, so for a short horizon the widest view is those bounds. Days outside the simulation are dimmed.
 - Dragging empty timeline space pans the view.
 - The view range is kept in UI state. It is not saved.
 

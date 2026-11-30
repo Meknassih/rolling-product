@@ -90,3 +90,15 @@ export function formatTimeToTarget(t: { month: MonthKey; monthsFromStart: number
   return `Target in ${n} month${n === 1 ? "" : "s"} · ${formatMonth(t.month)}`;
 }
 
+
+const EUR_COMPACT = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", notation: "compact", maximumFractionDigits: 1 });
+const NUM_COMPACT = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+
+/** Short money for chart labels: "12 k€", "-1,5 M€". */
+export function formatEurCompact(x: number): string {
+  return Number.isFinite(x) ? EUR_COMPACT.format(z(x)) : "–";
+}
+
+export function formatNumberCompact(x: number): string {
+  return Number.isFinite(x) ? NUM_COMPACT.format(z(x)) : "–";
+}

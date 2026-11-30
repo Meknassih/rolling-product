@@ -23,7 +23,7 @@ lib/
 
 ## State
 - A single store holds three things: the scenario list, the active scenario, and UI state (selected container id, view range, drag preview).
-- The projection is computed from the active scenario using `useMemo` in the timeline. It is never stored.
+- The projection is computed from the active scenario using `useMemo` in `AppShell`, which passes it to the timeline and the detail panel. It is never stored.
 - During a drag, a **preview** copy of the container is fed to `simulate`. On pointer up it is committed to the store, and the store saves it.
 - The reducer is pure: the current time, today's date and the id generator are injected, so every action is unit-tested.
 - Persistence subscribes to the store and saves each scenario whose object changed (by reference), debounced to 300 ms, plus a flush on `pagehide`. UI-only changes (selection, view range, drag preview) write nothing.
@@ -46,6 +46,7 @@ lib/
 - Custom SVG built on `d3-scale` (`scaleUtc` for x, `scaleLinear` for y) and `d3-time` for ticks. It uses no charting library and no d3 DOM manipulation: React renders all the SVG.
 - The balance line is a single `<path>`. When zoomed out, decimate it to about one point per pixel column.
 - Measure the timeline width with `ResizeObserver`.
+- Pure helpers live in `lib/timeline/` (view range clamping, zoom and pan math, visible slice, min/max decimation, y extents) and are unit-tested. The view range is stored in fractional day numbers with an exclusive end; series points and markers sit at the middle of their day.
 
 ## Testing
 - Use **Vitest** for `lib/engine`. Each rule in `docs/domain-model.md` gets at least one test, including:
