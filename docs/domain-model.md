@@ -20,6 +20,7 @@ The engine turns one **scenario** (settings + containers + monthly overrides) in
 - Money is a plain `number` in EUR (USD only for `productCostUsd`). Round only for display, using the `fr-FR` locale.
 - Cartons may be fractional inside the engine. Daily sales are `rate / 7`. Round only for display.
 - FX rate = **USD per 1 EUR** (ECB convention, e.g. `1.08`). `EUR = USD / fxRate`.
+- Percentages (`depositPct`) are stored as fractions from 0 to 1 (`0.3` = 30 %). The UI shows them as 0–100 %.
 
 ## Entities
 
@@ -60,7 +61,7 @@ These defaults are placeholders that the user edits. They are not facts about an
 ### Container
 | Field | Notes |
 |---|---|
-| `id`, `label` | Default label `C1`, `C2`… (next unused number). |
+| `id`, `label` | Default label `C1`, `C2`…: the lowest unused number, so gaps are filled (`C1`, `C3` → `C2`). |
 | `orderDate` | The only stored absolute date. |
 | `cartons` | |
 | `productCostUsd` | Total for the container. |
@@ -86,6 +87,7 @@ This is why dragging the order moves every other marker with it (see `timeline-u
 
 ### Input rules
 Enforced in the forms and re-checked by the engine, which clamps or ignores bad values and never throws:
+- Engine clamping: a non-finite value (NaN, ±Infinity, null) on an optional override counts as missing and falls back to the default. Negative amounts become 0. Days are rounded to whole days. An invalid `fxRate` falls back to the default. A container with 0 cartons or an unparseable `orderDate` is ignored by the simulation.
 - `cartons` > 0. A container with 0 cartons is invalid.
 - `fxRate` > 0.
 - `depositPct` must be between 0 and 100 %.
