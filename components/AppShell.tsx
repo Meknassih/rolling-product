@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo } from "react";
-import MonthOverridesTable from "@/components/panels/MonthOverridesTable";
+import DetailPanel from "@/components/panels/DetailPanel";
 import SettingsPanel from "@/components/panels/SettingsPanel";
 import Timeline from "@/components/timeline/Timeline";
 import { simulate } from "@/lib/engine/simulate";
@@ -38,15 +38,12 @@ export default function AppShell() {
 
       {/* Timeline: full width, no side margins */}
       <section className="border-b border-border">
-        <Timeline projection={projection} viewRange={viewRange} />
+        <Timeline projection={projection} containers={scenario.containers} viewRange={viewRange} />
       </section>
 
       <div className="flex flex-col gap-4 p-4">
         <SettingsPanel scenario={scenario} />
-        {/* Detail panel */}
-        <section className="rounded-lg border border-border bg-surface p-4">
-          <MonthOverridesTable scenario={scenario} monthly={projection.monthly} />
-        </section>
+        <DetailPanel scenario={scenario} projection={projection} />
       </div>
     </main>
   );

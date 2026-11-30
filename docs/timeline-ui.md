@@ -53,6 +53,8 @@ Each marker is a vertical line across the balance chart and stock lane, with a g
 
 - When a container is selected, a faint band from order to arrival highlights it.
 - **Same-day markers:** when several markers fall on the same day (e.g. deposit on order, freight and duty on arrival), their handles are stacked vertically so each one can be grabbed. The lines stay on top of each other.
+  - Handles that would overlap on screen (close days when zoomed out) are stacked the same way. Handles stay fully inside the timeline even when their line is at the edge.
+  - Order and arrival handles show the container label next to their icon. A late container (`isLate`) has a red outline on its order handle.
 - **Constraints:**
   - Drags snap to whole days.
   - Departure can't be before the order.
