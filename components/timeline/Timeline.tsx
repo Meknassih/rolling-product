@@ -1,7 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { Container, Projection } from "@/lib/engine/types";
+import { toIso } from "@/lib/engine/dates";
+import { deriveContainer } from "@/lib/engine/derive";
+import type { Container, ContainerEventType, Projection, Settings } from "@/lib/engine/types";
+import { formatDay, formatEur } from "@/lib/format";
+import { applyMarkerDrag, markerDay } from "@/lib/timeline/drag";
 import { isInner, isStock } from "@/lib/timeline/markers";
 import type { ViewRange } from "@/lib/state/reducer";
 import { dispatch, useAppState } from "@/lib/state/store";
@@ -10,31 +14,68 @@ import Axis from "./Axis";
 import BalanceChart from "./BalanceChart";
 import { computeLayout, xMap, type XMap } from "./layout";
 import Markers, { type PlacedMarker } from "./Markers";
+import { MARKER_NAME } from "./markerStyle";
 import MonthStrip from "./MonthStrip";
 import StockLane from "./StockLane";
 
 interface Props {
   projection: Projection;
   containers: Container[];
+  settings: Settings;
   /** null = the whole horizon. */
   viewRange: ViewRange | null;
 }
 
 /** Pixels the pointer may move before a press becomes a drag. */
 const DRAG_THRESHOLD_PX = 3;
+const DOUBLE_CLICK_MS = 400;
 
 type Gesture =
   | { type: "pan"; pointerId: number; x0: number; view: ViewRange; moved: boolean }
-  | { type: "marker"; pointerId: number; x0: number; marker: PlacedMarker; moved: boolean };
+  | {
+      type: "marker";
+      pointerId: number;
+      x0: number;
+      marker: PlacedMarker;
+      moved: boolean;
+      /** Stored container being dragged (null for read-only stock markers). */
+      origin: Container | null;
+      startDay: number;
+      lastDay: number;
+    };
+
+interface DragTip {
+  x: number;
+  y: number;
+  lines: string[];
+}
+
+/** Tooltip text for a dragged marker: date and amount (or lead time). */
+function tipLines(c: Container, kind: ContainerEventType, day: number, settings: Settings): string[] {
+  const d = deriveContainer(c, settings);
+  const head = `${c.label} · ${MARKER_NAME[kind]}`;
+  const date = formatDay(day);
+  switch (kind) {
+    case "order":
+      return [head, date];
+    case "departure":
+      return [head, date, `Production ${d.container.productionDays} d`];
+    case "arrival":
+      return [head, date, `Transit ${d.container.transitDays} d`];
+    default:
+      return [head, date, formatEur(d.payments[kind].amount)];
+  }
+}
 
 function isTypingTarget(t: EventTarget | null): boolean {
   return t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 }
 
-export default function Timeline({ projection, containers, viewRange }: Props) {
+export default function Timeline({ projection, containers, settings, viewRange }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  const [tip, setTip] = useState<DragTip | null>(null);
   const selectedId = useAppState((s) => s.ui.selectedContainerId);
   const selectedStockEvent = useAppState((s) => s.ui.selectedStockEvent);
 
@@ -108,7 +149,14 @@ export default function Timeline({ projection, containers, viewRange }: Props) {
     if (e.button !== 0) return;
     e.stopPropagation();
     capture(e);
-    gesture.current = { type: "marker", pointerId: e.pointerId, x0: e.clientX, marker, moved: false };
+    const origin = !isStock(marker.kind) ? (containers.find((c) => c.id === marker.containerId) ?? null) : null;
+    const startDay = origin ? markerDay(origin, marker.kind as ContainerEventType, settings) : marker.day;
+    gesture.current = { type: "marker", pointerId: e.pointerId, x0: e.clientX, marker, moved: false, origin, startDay, lastDay: startDay };
+  }
+
+  function localPoint(e: React.PointerEvent) {
+    const rect = wrapRef.current?.getBoundingClientRect();
+    return { x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) };
   }
 
   function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
@@ -116,8 +164,24 @@ export default function Timeline({ projection, containers, viewRange }: Props) {
     if (!g || g.pointerId !== e.pointerId) return;
     const dx = e.clientX - g.x0;
     if (!g.moved && Math.abs(dx) < DRAG_THRESHOLD_PX) return;
+    if (g.type === "pan") {
+      g.moved = true;
+      dispatch({ type: "setViewRange", range: pan(g.view, -dx / xm.pxPerDay, bounds) });
+      return;
+    }
+    // Stock markers are read-only.
+    if (!g.origin) return;
+    const kind = g.marker.kind as ContainerEventType;
+    if (!g.moved && selectedId !== g.origin.id) dispatch({ type: "selectContainer", id: g.origin.id });
     g.moved = true;
-    if (g.type === "pan") dispatch({ type: "setViewRange", range: pan(g.view, -dx / xm.pxPerDay, bounds) });
+    const day = g.startDay + Math.round(dx / xm.pxPerDay);
+    const preview = applyMarkerDrag(g.origin, kind, day, settings);
+    if (day !== g.lastDay) {
+      g.lastDay = day;
+      dispatch({ type: "setDragPreview", container: preview });
+    }
+    const p = localPoint(e);
+    setTip({ ...p, lines: tipLines(preview, kind, day, settings) });
   }
 
   function onPointerUp(e: React.PointerEvent<SVGSVGElement>) {
@@ -125,10 +189,17 @@ export default function Timeline({ projection, containers, viewRange }: Props) {
     if (!g || g.pointerId !== e.pointerId) return;
     gesture.current = null;
     if (svgRef.current?.hasPointerCapture(e.pointerId)) svgRef.current.releasePointerCapture(e.pointerId);
-    if (g.moved) return;
+    if (g.moved) {
+      if (g.type === "marker") {
+        setTip(null);
+        // Saved only on release, and only if the day changed.
+        dispatch(g.lastDay !== g.startDay ? { type: "commitDrag" } : { type: "setDragPreview", container: null });
+      }
+      return;
+    }
     // A press without movement is a click.
     if (g.type === "pan") {
-      dispatch({ type: "deselect" });
+      onBackgroundClick(e);
       return;
     }
     const m = g.marker;
@@ -137,7 +208,26 @@ export default function Timeline({ projection, containers, viewRange }: Props) {
   }
 
   function onPointerCancel(e: React.PointerEvent<SVGSVGElement>) {
-    if (gesture.current?.pointerId === e.pointerId) gesture.current = null;
+    const g = gesture.current;
+    if (g?.pointerId !== e.pointerId) return;
+    gesture.current = null;
+    if (g.type === "marker" && g.moved) {
+      setTip(null);
+      dispatch({ type: "setDragPreview", container: null });
+    }
+  }
+
+  // Pointer capture retargets native dblclick events, so double-clicks are detected here.
+  const lastClick = useRef<{ t: number; x: number; y: number } | null>(null);
+
+  /** Click on empty space deselects; a double-click adds a template container ordered on that day. */
+  function onBackgroundClick(e: React.PointerEvent) {
+    const p = localPoint(e);
+    const prev = lastClick.current;
+    const isDouble = prev !== null && e.timeStamp - prev.t < DOUBLE_CLICK_MS && Math.hypot(p.x - prev.x, p.y - prev.y) < 6;
+    lastClick.current = isDouble ? null : { t: e.timeStamp, ...p };
+    if (isDouble) dispatch({ type: "addContainer", orderDate: toIso(Math.floor(xm.day(p.x))) });
+    else dispatch({ type: "deselect" });
   }
 
   const { width, height } = size;
@@ -195,6 +285,24 @@ export default function Timeline({ projection, containers, viewRange }: Props) {
             onHandlePointerDown={onHandlePointerDown}
           />
         </svg>
+      )}
+      {tip && (
+        <div
+          role="tooltip"
+          data-testid="drag-tooltip"
+          className="pointer-events-none absolute z-10 whitespace-nowrap rounded border border-border bg-surface-raised px-2 py-1 text-xs shadow-lg"
+          style={{
+            left: tip.x > width - 180 ? undefined : tip.x + 14,
+            right: tip.x > width - 180 ? width - tip.x + 14 : undefined,
+            top: Math.min(Math.max(4, tip.y + 16), Math.max(4, height - 64)),
+          }}
+        >
+          {tip.lines.map((l, i) => (
+            <div key={i} className={i === 0 ? "font-medium" : "tabular-nums text-muted"}>
+              {l}
+            </div>
+          ))}
+        </div>
       )}
     </div>
   );

@@ -62,7 +62,8 @@ Each marker is a vertical line across the balance chart and stock lane, with a g
   - Payment offsets may be negative.
 - **Live feedback:** the projection is recomputed on every pointer move while dragging, so the balance, stock and month strip update live. Data is saved to IndexedDB only on pointer up.
 - Dragging or editing a container sets its `autoPlanned` flag to `false`.
-- A tooltip next to the cursor shows the date and amount during a drag.
+- A tooltip next to the cursor shows the date and amount during a drag (payments: the EUR amount; departure and arrival: the resulting production or transit days). It flips to the left of the cursor near the right edge.
+- Dragging a marker of an unselected container selects it. A drag that ends on the starting day changes nothing.
 - Use pointer events with `setPointerCapture` so the drag continues outside the SVG.
 
 ## Selection & form

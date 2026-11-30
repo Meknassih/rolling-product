@@ -38,7 +38,7 @@ export default function AppShell() {
 
       {/* Timeline: full width, no side margins */}
       <section className="border-b border-border">
-        <Timeline projection={projection} containers={scenario.containers} viewRange={viewRange} />
+        <Timeline projection={projection} containers={scenario.containers} settings={scenario.settings} viewRange={viewRange} />
       </section>
 
       <div className="flex flex-col gap-4 p-4">

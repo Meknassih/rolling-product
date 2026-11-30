@@ -106,7 +106,7 @@ export default function Markers({ projection, containers, selectedId, selectedSt
               role="button"
               aria-label={markerTitle(m, labels)}
               data-marker={m.key}
-              className="cursor-pointer"
+              className={isStock(m.kind) ? "cursor-pointer" : "cursor-ew-resize"}
               onPointerDown={(e) => onHandlePointerDown(m, e)}
             >
               <title>{markerTitle(m, labels)}</title>
