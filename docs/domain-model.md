@@ -146,8 +146,10 @@ Show it next to the current rate. If the required rate is above the current rate
 **Goal:** avoid stock-outs while keeping as little cash as possible tied up. This means ordering each container **as late as possible**.
 1. Remove the containers with `autoPlanned: true`. Keep manual ones.
 2. Simulate. Find the first day `b` where projected stock falls below the safety stock threshold (see Settings).
-3. Add a template container with `orderDate = b − (productionDays + transitDays)`. If that date is before `startDate`, set it to `startDate` and set `isLate: true` (a stock-out can't be avoided).
-4. Simulate again and look for the next breach **only after the arrival of the container just added**. This way a late container, which arrives after `b`, doesn't make the loop find the same breach again. Repeat until the rest of the horizon has no breach.
-   - Stop immediately if the template has 0 cartons or the sales rate is 0 over the whole horizon.
+   - **Decided:** only the threshold counts. Lost sales alone are not a breach: with a threshold of 0, auto-plan adds nothing, which is fine as long as the target is met.
+3. Add a template container with `orderDate = b − (productionDays + transitDays)` (settings lead times; the new container carries no overrides, is labelled with the next free `C<n>` and is appended after the existing containers). If that date is before `startDate`, set it to `startDate` and set `isLate: true` (a stock-out can't be avoided).
+4. Simulate again and look for the next breach **only from the arrival day of the container just added** (that day included). This way a late container, which arrives after `b`, doesn't make the loop find the same breach again. Repeat until the rest of the horizon has no breach.
+   - Stop immediately if the template has 0 cartons or the sales rate is 0 over the whole horizon (every month, overrides included).
    - Hard cap: 200 containers, as a guard against an endless loop.
 5. Return the containers and the resulting **average order interval in weeks**, which the UI shows as the answer to "how often should I order?".
+   - **Decided:** it covers every container in the result (manual and auto-planned), sorted by order date: `(last − first) / (count − 1) / 7`. There is no value with fewer than 2 containers.
