@@ -6,7 +6,7 @@ import { formatNumber, parseNumber } from "@/lib/format";
 import { checkNumber, type NumberRule } from "@/lib/inputRules";
 
 const inputClass =
-  "w-full min-w-0 rounded border bg-background px-2 py-1 text-right tabular-nums text-text outline-none placeholder:text-muted/60 focus:border-marker-order";
+  "w-full min-w-0 rounded border bg-background px-2 py-1 tabular-nums text-text outline-none placeholder:text-muted/60 focus:border-marker-order";
 
 interface FieldShellProps {
   label?: string;
@@ -112,7 +112,7 @@ export function NumberField({
           type="text"
           inputMode="decimal"
           autoComplete="off"
-          className={`${inputClass} ${error ? "border-negative" : "border-border"}`}
+          className={`${inputClass} text-right ${error ? "border-negative" : "border-border"}`}
           value={shown}
           placeholder={placeholder}
           aria-invalid={error ? true : undefined}
@@ -155,7 +155,7 @@ export function DateField({ label, value, onChange, className, inputRef }: DateF
         id={id}
         ref={inputRef}
         type="date"
-        className={`${inputClass} text-left ${error ? "border-negative" : "border-border"}`}
+        className={`${inputClass} ${error ? "border-negative" : "border-border"}`}
         value={value}
         onChange={(e) => {
           if (isValidIso(e.target.value)) {
@@ -184,7 +184,7 @@ export function TextField({ label, value, onChange, placeholder, className }: Te
       <input
         id={id}
         type="text"
-        className={`${inputClass} border-border text-left`}
+        className={`${inputClass} border-border`}
         value={value}
         placeholder={placeholder}
         onChange={(e) => onChange(e.target.value)}

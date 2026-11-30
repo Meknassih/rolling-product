@@ -74,7 +74,9 @@ Each marker is a vertical line across the balance chart and stock lane, with a g
 - The form shows every container field from `domain-model.md`:
   - Override fields display the inherited default as a placeholder and have a "reset to default" action.
   - Computed values are read-only: arrival date, landed cost per carton, EUR amount of each payment, and margin per carton.
-- Edits apply live (debounced save). There is also a delete-container button.
+- Edits apply live (debounced save). There is also a delete-container button, which asks for confirmation.
+- Inner marker → focused field: deposit → deposit offset, departure → production days, balance → balance offset, freight → freight offset, duty → duty offset.
+- The `Auto-planned` and `Late` flags are shown as read-only badges next to the container label.
 
 ## Visual
 - **Dark theme only.**

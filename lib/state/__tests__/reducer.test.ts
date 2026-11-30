@@ -167,7 +167,9 @@ describe("scenario CRUD", () => {
 describe("UI state", () => {
   it("selects a container with a focus field, a stock event, and deselects", () => {
     let s = run(ready(), { type: "selectContainer", id: "c1", focusField: "duty" });
-    expect(s.ui).toMatchObject({ selectedContainerId: "c1", focusField: "duty" });
+    expect(s.ui).toMatchObject({ selectedContainerId: "c1", focusField: "duty", focusSeq: 1 });
+    s = run(s, { type: "selectContainer", id: "c1", focusField: "duty" });
+    expect(s.ui.focusSeq).toBe(2);
     s = run(s, { type: "selectStockEvent", event: { type: "stockout", day: 5, stock: 0 } });
     expect(s.ui.selectedContainerId).toBeNull();
     expect(s.ui.selectedStockEvent?.day).toBe(5);

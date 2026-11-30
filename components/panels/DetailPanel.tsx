@@ -2,6 +2,7 @@
 
 import type { Projection, Scenario } from "@/lib/engine/types";
 import { useAppState } from "@/lib/state/store";
+import ContainerForm from "./ContainerForm";
 import MonthOverridesTable from "./MonthOverridesTable";
 import StockEventCard from "./StockEventCard";
 
@@ -14,7 +15,7 @@ export default function DetailPanel({ scenario, projection }: { scenario: Scenar
   return (
     <section className="rounded-lg border border-border bg-surface p-4" aria-label="Details">
       {container ? (
-        <div className="text-sm text-muted">Container {container.label} selected. The form arrives in sprint 10.</div>
+        <ContainerForm key={container.id} container={container} settings={scenario.settings} />
       ) : stockEvent ? (
         <StockEventCard projection={projection} event={stockEvent} />
       ) : (

@@ -22,6 +22,8 @@ export interface UiState {
   selectedContainerId: string | null;
   /** Inner marker clicked last: the matching form field gets the focus. */
   focusField: ContainerEventType | null;
+  /** Bumped on every focus request, so clicking the same marker twice focuses again. */
+  focusSeq: number;
   selectedStockEvent: StockEvent | null;
   /** null = the whole horizon. Not saved. */
   viewRange: ViewRange | null;
@@ -39,6 +41,7 @@ export interface AppState {
 export const initialUi: UiState = {
   selectedContainerId: null,
   focusField: null,
+  focusSeq: 0,
   selectedStockEvent: null,
   viewRange: null,
   dragPreview: null,
@@ -236,7 +239,13 @@ export function reducer(state: AppState, action: Action, ctx: Ctx): AppState {
     case "selectContainer":
       return {
         ...state,
-        ui: { ...state.ui, selectedContainerId: action.id, focusField: action.focusField ?? null, selectedStockEvent: null },
+        ui: {
+          ...state.ui,
+          selectedContainerId: action.id,
+          focusField: action.focusField ?? null,
+          focusSeq: action.focusField ? state.ui.focusSeq + 1 : state.ui.focusSeq,
+          selectedStockEvent: null,
+        },
       };
 
     case "selectStockEvent":

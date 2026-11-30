@@ -127,7 +127,8 @@ export default function Timeline({ projection, containers, settings, viewRange }
   // Esc deselects (unless typing in a field).
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !isTypingTarget(e.target)) dispatch({ type: "deselect" });
+      if (e.key !== "Escape" || isTypingTarget(e.target) || document.querySelector("dialog[open]")) return;
+      dispatch({ type: "deselect" });
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
