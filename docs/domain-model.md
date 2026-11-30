@@ -101,11 +101,14 @@ For each day `d` from `startDate` to the end of the horizon, both included:
 2. **Charges (Decided):** charges are debited only on a 1st of the month that falls inside the simulation, using that month's amount. If `startDate` is not a 1st, the start month has no charge, and the first charge is debited on the 1st of the next month.
 3. **Supplier and logistics payments:** debit every deposit, balance, freight and duty payment dated `d`.
 4. **Sales:** demand = `cartonsPerWeek(month of d) / 7`. Sell `min(demand, stock)` FIFO. Revenue is booked as a cash-in on `d + customerPaymentDays`.
-5. **Lost sales (Decided default):** unmet demand is **lost**. It is not backordered. Record it as `lostCartons` and `lostRevenue`.
+5. **Lost sales (Decided default):** unmet demand is **lost**. It is not backordered. Record it as `lostCartons` and `lostRevenue`. `lostRevenue` values each lost carton at the **container template** `salePricePerCarton` (**Decided**).
 6. Record `balance`, `stock`, `cashIn`, `cashOut` and `capitalTied` for `d`.
    - `capitalTied` (**capital tied up**, also called **capital held up**) = the money already paid for goods that are **not in stock yet**. On day `d`, it is the sum of every deposit, balance, freight and duty payment dated on or before `d` for containers whose arrival is after `d`.
    - It drops to 0 for a container on its arrival day. Payments dated after the arrival never count.
+   - Payments dated before `startDate` for a container still in transit on `startDate` **do count** (**Decided**): they are skipped as cash-outs (already in `startingCash`) but the money is tied up from day 0 until the arrival.
    - **Stock is not tied-up capital.** Cartons in stock (initial stock included) and sales not yet collected are excluded.
+
+Within a day the order is: arrivals, charges, payments, sales, then cash-ins (so a 0-day payment term is collected the same day). Same-day arrivals join the FIFO queue in the scenario's container order, after the initial stock lots (in their array order).
 
 **Edge cases:**
 - Payments dated before `startDate` are assumed to be already included in `startingCash` and are skipped. Arrivals before `startDate` are assumed to be part of `initialStock`.

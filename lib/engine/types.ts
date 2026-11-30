@@ -228,3 +228,21 @@ export interface Projection {
   stockEvents: StockEvent[];
   summary: ProjectionSummary;
 }
+
+/** Output of the daily loop (`simulateDaily`). Sprint 3 builds the full `Projection` from it. */
+export interface DailySimulation {
+  startDay: DayNumber;
+  /** Last simulated day, included. */
+  endDay: DayNumber;
+  /** Safety stock threshold in cartons. */
+  safetyStock: number;
+  /** One point per day; `daily[i].day === startDay + i`. */
+  daily: DailyPoint[];
+  /** Valid containers (simulated), in the scenario order. */
+  derived: DerivedContainer[];
+  lostCartons: number;
+  /** Lost cartons valued at the container template sale price. */
+  lostRevenue: number;
+  /** Cash-ins dated after the horizon, dropped from the projection. */
+  receivablesAtEnd: number;
+}
