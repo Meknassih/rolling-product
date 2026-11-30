@@ -42,3 +42,19 @@ body {
   background: var(--color-background);
   color: var(--color-text);
 }
+
+/* Timeline marker handles: keyboard focus ring. */
+.marker-handle {
+  outline: none;
+}
+.marker-handle:focus-visible rect {
+  stroke: var(--color-text);
+  stroke-width: 2.5;
+}
+
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-marker-order);
+    outline-offset: 1px;
+  }
+}

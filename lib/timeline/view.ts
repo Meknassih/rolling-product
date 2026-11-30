@@ -4,8 +4,8 @@ import type { DayNumber } from "@/lib/engine/types";
 import type { ViewRange } from "@/lib/state/reducer";
 
 export const MIN_SPAN_DAYS = 14;
-/** 3 years. */
-export const MAX_SPAN_DAYS = 3 * 365;
+/** 3 years. 3 × 366 so a 36-month horizon (up to 1 097 days, last day included) fits in one view. */
+export const MAX_SPAN_DAYS = 3 * 366;
 export const MARGIN_DAYS = 30;
 
 export interface Bounds {

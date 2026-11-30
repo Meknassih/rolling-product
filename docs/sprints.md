@@ -148,3 +148,21 @@ Sprints 1–4 (engine) and 5–6 (storage and forms) can run in parallel after s
 - Empty and extreme states: no containers, rate 0, horizon 1 and 36 months, everything at 0.
 - Keyboard and focus details, number formatting everywhere, tooltip placement near the edges.
 - Update the docs for every decision taken during the sprints.
+
+---
+
+## Decisions taken during the build
+Each one is also written in the doc it belongs to.
+
+| Topic | Decision | Doc |
+|---|---|---|
+| `timeToTarget` | A partial start month (start after the 1st) never counts as reaching the target (**Decided**). `monthsFromStart` is the month index, start month = 0. | domain-model.md → Projection output |
+| Auto-plan breach | Only "stock < safety threshold" counts; lost sales alone are not a breach (**Decided**). | domain-model.md → Auto-plan |
+| Order interval | Average over every container in the result, manual and auto-planned (**Decided**). | domain-model.md → Auto-plan |
+| Stock events | States `ok` / `low` / `out`; an event fires on entering `low` or `out`; `out` is sticky while stock is 0 and there is no demand. | domain-model.md → Projection output |
+| Max zoom-out | 3 × 366 days so a whole 36-month horizon fits. | timeline-ui.md → Zoom & pan |
+| Adding containers | Refused while the template has 0 cartons. | timeline-ui.md → Layout |
+| Inner marker focus | deposit → deposit offset, departure → production days, balance → balance offset, freight → freight offset, duty → duty offset. | timeline-ui.md → Selection & form |
+| Wipe | Drops pending saves, deletes the database and resets the store, without a page reload. | architecture.md → Storage |
+| Import | The first imported scenario becomes active; the file's schema version may not be newer than the app's. | architecture.md → Import / export |
+

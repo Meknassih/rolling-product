@@ -7,6 +7,7 @@
      - Below it: the optional name and metadata (containers count, min balance, last updated).
      - There is no comparison view.
    - Add container: created from the container template, ordered at the date in the center of the current view. Double-clicking empty timeline space also adds one, ordered on that date.
+     - While the template has 0 cartons, the button is disabled (its tooltip says to set the template first) and double-click does nothing: a 0-carton container is invalid and would fail validation on the next load.
    - Auto-plan, showing the resulting interval in weeks and the required vs current cartons/week.
    - Export JSON, Import JSON.
    - **Wipe all data.** It asks for confirmation, deletes the IndexedDB database, and resets to an empty default scenario.
@@ -30,11 +31,12 @@
   - Show a simple loading state until IndexedDB has been read.
   - The app starts **empty**: one unnamed scenario with zero defaults and no containers.
   - The initial view shows the whole horizon.
+  - If stored scenarios fail validation at startup, they are skipped and a dismissible notice says how many.
 
 ## Zoom & pan
 - The mouse wheel zooms only while the pointer is over the timeline. Zoom is anchored on the cursor date.
   - Attach the listener with `addEventListener('wheel', …, { passive: false })` and call `preventDefault`. React's `onWheel` is passive and can't block page scroll.
-- The visible span runs from **14 days** (most zoomed in) to **3 years** (3 × 365 days, most zoomed out). The view can't go before `startDate − 30 days` or after the horizon + 30 days, so for a short horizon the widest view is those bounds. Days outside the simulation are dimmed.
+- The visible span runs from **14 days** (most zoomed in) to **3 years** (3 × 366 days, so a whole 36-month horizon fits; most zoomed out). The view can't go before `startDate − 30 days` or after the horizon + 30 days, so for a short horizon the widest view is those bounds. Days outside the simulation are dimmed.
 - Dragging empty timeline space pans the view.
 - The view range is kept in UI state. It is not saved.
 
@@ -66,6 +68,7 @@ Each marker is a vertical line across the balance chart and stock lane, with a g
 - A tooltip next to the cursor shows the date and amount during a drag (payments: the EUR amount; departure and arrival: the resulting production or transit days). It flips to the left of the cursor near the right edge.
 - Dragging a marker of an unselected container selects it. A drag that ends on the starting day changes nothing.
 - Use pointer events with `setPointerCapture` so the drag continues outside the SVG.
+- **Keyboard:** handles are focusable (Tab). Enter or Space acts like a click. ←/→ move a container marker by one day (Shift: one week), following the drag table, and save at once.
 
 ## Selection & form
 - Clicking an Order or Arrival marker selects that container and reveals its inner markers.

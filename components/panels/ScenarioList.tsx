@@ -46,14 +46,34 @@ export default function ScenarioList({ scenarios, activeId }: { scenarios: Scena
   const rootRef = useRef<HTMLDivElement>(null);
   const active = scenarios.find((s) => s.id === activeId);
 
+  // Trim the name once editing ends (Done, Enter, closing the list).
+  const renamingRef = useRef<string | null>(null);
+  useEffect(() => {
+    renamingRef.current = renaming;
+  }, [renaming]);
+  const finishRename = () => {
+    if (renamingRef.current) dispatch({ type: "finishRename", id: renamingRef.current });
+    setRenaming(null);
+  };
+  const close = () => {
+    finishRename();
+    setOpen(false);
+  };
+
   // Close on outside click or Esc.
   useEffect(() => {
     if (!open) return;
+    // Only refs, dispatch and state setters here: no stale scenario data.
+    const close = () => {
+      if (renamingRef.current) dispatch({ type: "finishRename", id: renamingRef.current });
+      setRenaming(null);
+      setOpen(false);
+    };
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node) && !document.querySelector("dialog[open]")) setOpen(false);
+      if (!rootRef.current?.contains(e.target as Node) && !document.querySelector("dialog[open]")) close();
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !document.querySelector("dialog[open]")) setOpen(false);
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) close();
     };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
@@ -70,7 +90,7 @@ export default function ScenarioList({ scenarios, activeId }: { scenarios: Scena
         aria-haspopup="true"
         aria-expanded={open}
         aria-label="Scenarios"
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => (open ? close() : setOpen(true))}
         className="flex w-80 items-center gap-2 rounded border border-border bg-surface-raised px-3 py-1.5 hover:border-muted"
       >
         {active && <ScenarioLabel scenario={active} />}
@@ -89,7 +109,7 @@ export default function ScenarioList({ scenarios, activeId }: { scenarios: Scena
                     className="flex flex-1 items-end gap-2"
                     onSubmit={(e) => {
                       e.preventDefault();
-                      setRenaming(null);
+                      finishRename();
                     }}
                   >
                     <TextField
@@ -109,7 +129,7 @@ export default function ScenarioList({ scenarios, activeId }: { scenarios: Scena
                       className="min-w-0 flex-1"
                       onClick={() => {
                         dispatch({ type: "setActive", id: s.id });
-                        setOpen(false);
+                        close();
                       }}
                     >
                       <ScenarioLabel scenario={s} />

@@ -8,7 +8,7 @@ import Timeline from "@/components/timeline/Timeline";
 import { simulate } from "@/lib/engine/simulate";
 import { startPersistence } from "@/lib/state/persist";
 import { activeScenario, previewScenario } from "@/lib/state/reducer";
-import { store, useAppState } from "@/lib/state/store";
+import { dispatch, store, useAppState } from "@/lib/state/store";
 
 export default function AppShell() {
   const status = useAppState((s) => s.status);
@@ -16,6 +16,7 @@ export default function AppShell() {
   const scenario = useAppState(activeScenario);
   const dragPreview = useAppState((s) => s.ui.dragPreview);
   const viewRange = useAppState((s) => s.ui.viewRange);
+  const loadWarning = useAppState((s) => s.ui.loadWarning);
   // The projection is never stored: recomputed from the scenario (with the drag preview swapped in).
   const projection = useMemo(() => (scenario ? simulate(previewScenario(scenario, dragPreview)) : null), [scenario, dragPreview]);
 
@@ -33,6 +34,14 @@ export default function AppShell() {
   return (
     <main className="flex flex-1 flex-col">
       <Toolbar scenarios={scenarios} scenario={scenario} projection={projection} viewRange={viewRange} />
+      {loadWarning && (
+        <div role="alert" className="flex items-center justify-between gap-3 border-b border-negative/40 bg-negative/10 px-4 py-2 text-sm text-negative">
+          {loadWarning}
+          <button type="button" className="text-xs underline" onClick={() => dispatch({ type: "dismissLoadWarning" })}>
+            Dismiss
+          </button>
+        </div>
+      )}
 
       {/* Timeline: full width, no side margins */}
       <section className="border-b border-border">

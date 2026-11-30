@@ -126,11 +126,21 @@ describe("scenario CRUD", () => {
     expect(s.scenarios[1].containers).not.toBe(s.scenarios[0].containers);
   });
 
-  it("renames and clears the name with a blank string", () => {
-    let s = run(ready(), { type: "renameScenario", id: "a", name: "  X  " });
+  it("keeps spaces while typing, trims when editing ends, and clears a blank name", () => {
+    let s = ready();
+    for (const typed of ["C", "Co", "Copy", "Copy ", "Copy B"]) s = run(s, { type: "renameScenario", id: "a", name: typed });
+    expect(s.scenarios[0].name).toBe("Copy B");
+    s = run(s, { type: "renameScenario", id: "a", name: "  X  ", final: true });
     expect(s.scenarios[0].name).toBe("X");
-    s = run(s, { type: "renameScenario", id: "a", name: " " });
+    s = run(s, { type: "renameScenario", id: "a", name: " ", final: true });
     expect("name" in s.scenarios[0]).toBe(false);
+    s = run(s, { type: "renameScenario", id: "a", name: "" });
+    expect("name" in s.scenarios[0]).toBe(false);
+    s = run(s, { type: "renameScenario", id: "a", name: " Base  " });
+    s = run(s, { type: "finishRename", id: "a" });
+    expect(s.scenarios[0].name).toBe("Base");
+    const same = run(s, { type: "finishRename", id: "a" });
+    expect(same).toBe(s);
   });
 
   it("deletes a scenario, moves the active id, and never leaves the list empty", () => {
@@ -211,5 +221,12 @@ describe("diffForSave", () => {
     // UI-only changes write nothing.
     const s3 = run(s2, { type: "setViewRange", range: { start: 0, end: 1 } });
     expect(diffForSave(s2, s3)).toEqual({ changed: [], deleted: [], activeChanged: false });
+  });
+});
+
+describe("todayIso", () => {
+  it("uses the local calendar date", async () => {
+    const { todayIso } = await import("../store");
+    expect(todayIso(new Date(2026, 0, 5, 0, 30))).toBe("2026-01-05");
   });
 });

@@ -27,7 +27,11 @@ export default function MonthStrip({ monthly, startDay, endDay, band, xm }: Prop
         const w = Math.max(0, x1 - x0 - 1);
         const ok = row.vsTarget >= 0;
         const color = ok ? "var(--color-positive)" : "var(--color-negative)";
-        const label = w > 70 ? formatSignedEur(row.netCashFlow) : w > 34 ? formatEurCompact(row.netCashFlow) : "";
+        // Only draw a label that fits its cell (~6.2 px per character at 11 px).
+        const fits = (t: string) => t.length * 6.2 + 8 <= w;
+        const full = formatSignedEur(row.netCashFlow);
+        const compact = formatEurCompact(row.netCashFlow);
+        const label = fits(full) ? full : fits(compact) ? compact : "";
         return (
           <g key={row.month}>
             <title>{`${formatMonth(row.month)}: ${formatSignedEur(row.netCashFlow)} (${formatSignedEur(row.vsTarget)} vs target)`}</title>

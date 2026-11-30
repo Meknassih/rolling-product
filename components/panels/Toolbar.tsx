@@ -8,7 +8,7 @@ import { sanitizeSettings } from "@/lib/engine/derive";
 import type { Projection, Scenario } from "@/lib/engine/types";
 import { formatNumber } from "@/lib/format";
 import { wipeAll } from "@/lib/state/persist";
-import type { ViewRange } from "@/lib/state/reducer";
+import { canAddContainer, type ViewRange } from "@/lib/state/reducer";
 import { dispatch, store, todayIso } from "@/lib/state/store";
 import { buildExport, exportFileName, parseImport } from "@/lib/storage/importExport";
 import type { FieldError } from "@/lib/storage/schema";
@@ -87,7 +87,13 @@ export default function Toolbar({ scenarios, scenario, projection, viewRange }: 
       <ScenarioList scenarios={scenarios} activeId={scenario.id} />
 
       <div className="flex items-center gap-2">
-        <Button onClick={addContainer}>+ Add container</Button>
+        <Button
+          onClick={addContainer}
+          disabled={!canAddContainer(scenario)}
+          title={canAddContainer(scenario) ? "Add a template container ordered at the center of the view" : "Set the container template's cartons in the settings first"}
+        >
+          + Add container
+        </Button>
         <Button onClick={runAutoPlan} title="Replace the auto-planned containers with a plan that keeps stock above the safety level, ordering as late as possible">
           Auto-plan
         </Button>

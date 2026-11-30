@@ -14,9 +14,15 @@ describe("bounds and full range", () => {
     expect(fullRange(START, END)).toEqual({ start: START, end: END + 1 });
   });
 
-  it("caps the initial view at 3 years for a long horizon", () => {
-    const end = START + 1100;
-    const r = fullRange(START, end);
+  it("shows a whole 36-month horizon in the initial view", () => {
+    // 2028-01-01 → 2031-01-01: 1 097 days with the last day included (two leap days).
+    const start = Date.UTC(2028, 0, 1) / 86_400_000;
+    const end = Date.UTC(2031, 0, 1) / 86_400_000;
+    expect(fullRange(start, end)).toEqual({ start, end: end + 1 });
+  });
+
+  it("never shows more than 3 years", () => {
+    const r = fullRange(START, START + 2000);
     expect(r.end - r.start).toBe(MAX_SPAN_DAYS);
   });
 });

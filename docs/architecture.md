@@ -62,6 +62,8 @@ lib/
   - Auto-plan: latest order date, the `isLate` flag, manual containers kept, and termination when the rate or template cartons are 0.
   - Input clamping: no NaN or Infinity in the projection.
   - `timeToTarget`, and `requiredCartonsPerWeek` "unreachable" when the margin is ≤ 0.
+- Every reducer action that writes a scenario must leave data that passes the zod schema (`lib/state/__tests__/invariants.test.ts`); otherwise the scenario would be skipped on the next load.
+- Pure UI helpers (`lib/format.ts`, `lib/inputRules.ts`, `lib/timeline/*`, `lib/storage/importExport.ts`) are unit-tested too.
 - UI is verified manually with `npm run dev`. There are no E2E tests for now.
 
 ## Dependencies to add

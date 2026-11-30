@@ -29,6 +29,8 @@ export interface UiState {
   viewRange: ViewRange | null;
   /** Container being dragged; fed to the simulation instead of the stored one. */
   dragPreview: Container | null;
+  /** Shown once after startup when stored scenarios failed validation and were skipped. */
+  loadWarning: string | null;
 }
 
 export interface AppState {
@@ -45,6 +47,7 @@ export const initialUi: UiState = {
   selectedStockEvent: null,
   viewRange: null,
   dragPreview: null,
+  loadWarning: null,
 };
 
 export const initialState: AppState = { status: "loading", scenarios: [], activeId: "", ui: initialUi };
@@ -58,7 +61,7 @@ export interface Ctx {
 }
 
 export type Action =
-  | { type: "init"; scenarios: Scenario[]; activeId: string | null }
+  | { type: "init"; scenarios: Scenario[]; activeId: string | null; skipped?: number }
   // Active scenario
   | { type: "updateSettings"; patch: Partial<Settings> }
   | { type: "addContainer"; orderDate: IsoDate }
@@ -70,7 +73,10 @@ export type Action =
   // Scenarios
   | { type: "newScenario" }
   | { type: "duplicateScenario"; id: string }
-  | { type: "renameScenario"; id: string; name: string }
+  /** While typing, the name is kept as typed; `final` (end of editing) trims it. Blank = unnamed. */
+  | { type: "renameScenario"; id: string; name: string; final?: boolean }
+  /** End of editing: trims the stored name. */
+  | { type: "finishRename"; id: string }
   | { type: "deleteScenario"; id: string }
   | { type: "setActive"; id: string }
   | { type: "addScenarios"; scenarios: Scenario[] }
@@ -79,6 +85,7 @@ export type Action =
   | { type: "selectContainer"; id: string | null; focusField?: ContainerEventType | null }
   | { type: "selectStockEvent"; event: StockEvent | null }
   | { type: "deselect" }
+  | { type: "dismissLoadWarning" }
   | { type: "setViewRange"; range: ViewRange | null }
   | { type: "setDragPreview"; container: Container | null }
   | { type: "commitDrag" };
@@ -102,6 +109,12 @@ export function templateContainer(scenario: Scenario, orderDate: IsoDate, id: st
     autoPlanned: false,
     isLate: false,
   };
+}
+
+/** New containers come from the template, so it needs more than 0 cartons. */
+export function canAddContainer(scenario: Scenario): boolean {
+  const c = scenario.settings.containerTemplate.cartons;
+  return typeof c === "number" && Number.isFinite(c) && c > 0;
 }
 
 /** A user edit: the container is no longer auto-planned nor late. */
@@ -132,15 +145,22 @@ export function reducer(state: AppState, action: Action, ctx: Ctx): AppState {
     case "init": {
       const scenarios = action.scenarios.length > 0 ? action.scenarios : [createDefaultScenario(ctx.today, { id: ctx.newId(), now: ctx.now })];
       const activeId = scenarios.some((s) => s.id === action.activeId) ? action.activeId! : scenarios[0].id;
-      return { status: "ready", scenarios, activeId, ui: initialUi };
+      const skipped = action.skipped ?? 0;
+      const loadWarning =
+        skipped > 0 ? `${skipped} stored scenario${skipped === 1 ? " was" : "s were"} invalid and could not be loaded.` : null;
+      return { status: "ready", scenarios, activeId, ui: { ...initialUi, loadWarning } };
     }
+
+    case "dismissLoadWarning":
+      return { ...state, ui: { ...state.ui, loadWarning: null } };
 
     case "updateSettings":
       return withActive(state, ctx, (s) => ({ ...s, settings: { ...s.settings, ...action.patch } }));
 
     case "addContainer": {
       const scenario = activeScenario(state);
-      if (!scenario) return state;
+      // A container with 0 cartons is invalid: it would fail validation on the next load.
+      if (!scenario || !canAddContainer(scenario)) return state;
       const c = templateContainer(scenario, action.orderDate, ctx.newId());
       const next = withActive(state, ctx, (s) => ({ ...s, containers: [...s.containers, c] }));
       return { ...next, ui: { ...next.ui, selectedContainerId: c.id, focusField: null, selectedStockEvent: null } };
@@ -200,7 +220,7 @@ export function reducer(state: AppState, action: Action, ctx: Ctx): AppState {
     }
 
     case "renameScenario": {
-      const name = action.name.trim();
+      const name = action.final ? action.name.trim() : action.name;
       const scenarios = state.scenarios.map((s) => {
         if (s.id !== action.id) return s;
         const next: Scenario = { ...s, updatedAt: ctx.now };
@@ -209,6 +229,12 @@ export function reducer(state: AppState, action: Action, ctx: Ctx): AppState {
         return next;
       });
       return { ...state, scenarios };
+    }
+
+    case "finishRename": {
+      const s = state.scenarios.find((x) => x.id === action.id);
+      if (!s || s.name === undefined || s.name === s.name.trim()) return state;
+      return reducer(state, { type: "renameScenario", id: action.id, name: s.name, final: true }, ctx);
     }
 
     case "deleteScenario": {

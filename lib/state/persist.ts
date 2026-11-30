@@ -74,9 +74,9 @@ function createSession(store: Store): Session {
     saveAll(prev);
   } else {
     db.loadAll()
-      .then(({ scenarios, activeId }) => {
+      .then(({ scenarios, activeId, skipped }) => {
         if (stopped) return;
-        store.dispatch({ type: "init", scenarios, activeId });
+        store.dispatch({ type: "init", scenarios, activeId, skipped });
         const state = store.getState();
         prev = state;
         // First run: save the default scenario and the active id.

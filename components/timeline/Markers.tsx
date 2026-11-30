@@ -26,6 +26,8 @@ interface Props {
   xm: XMap;
   /** Pointer down on a handle. Click vs drag is decided by the timeline. */
   onHandlePointerDown: (marker: PlacedMarker, e: React.PointerEvent<SVGGElement>) => void;
+  /** Keyboard: Enter/Space selects, ←/→ nudge by a day (Shift: a week). */
+  onHandleKeyDown: (marker: PlacedMarker, e: React.KeyboardEvent<SVGGElement>) => void;
 }
 
 function handleText(m: Marker, labels: Map<string, string>): string {
@@ -41,7 +43,7 @@ export function markerTitle(m: Marker, labels: Map<string, string>): string {
 }
 
 /** Order/arrival markers, inner markers of the selected container, stock markers. */
-export default function Markers({ projection, containers, selectedId, selectedStockEvent, layout, xm, onHandlePointerDown }: Props) {
+export default function Markers({ projection, containers, selectedId, selectedStockEvent, layout, xm, onHandlePointerDown, onHandleKeyDown }: Props) {
   const labels = useMemo(() => new Map(containers.map((c) => [c.id, c.label])), [containers]);
   const late = useMemo(() => new Set(containers.filter((c) => c.isLate).map((c) => c.id)), [containers]);
 
@@ -106,8 +108,10 @@ export default function Markers({ projection, containers, selectedId, selectedSt
               role="button"
               aria-label={markerTitle(m, labels)}
               data-marker={m.key}
-              className={isStock(m.kind) ? "cursor-pointer" : "cursor-ew-resize"}
+              tabIndex={0}
+              className={`marker-handle ${isStock(m.kind) ? "cursor-pointer" : "cursor-ew-resize"}`}
               onPointerDown={(e) => onHandlePointerDown(m, e)}
+              onKeyDown={(e) => onHandleKeyDown(m, e)}
             >
               <title>{markerTitle(m, labels)}</title>
               <rect

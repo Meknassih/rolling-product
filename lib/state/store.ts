@@ -1,7 +1,6 @@
 // External store for the app state. React reads it with useSyncExternalStore.
 import { useSyncExternalStore } from "react";
 import { newId } from "@/lib/engine/defaults";
-import { toIso } from "@/lib/engine/dates";
 import { initialState, reducer, type Action, type AppState, type Ctx } from "./reducer";
 
 type Listener = () => void;
@@ -12,9 +11,10 @@ export interface Store {
   subscribe(listener: Listener): () => void;
 }
 
-/** Today as an ISO date, in UTC like the engine. */
-export function todayIso(): string {
-  return toIso(Math.floor(Date.now() / 86_400_000));
+/** Today in the user's local calendar (France), as an ISO date. Not used by the engine. */
+export function todayIso(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 function realCtx(): Ctx {

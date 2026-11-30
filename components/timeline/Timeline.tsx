@@ -160,6 +160,26 @@ export default function Timeline({ projection, containers, settings, viewRange }
     return { x: e.clientX - (rect?.left ?? 0), y: e.clientY - (rect?.top ?? 0) };
   }
 
+  function selectMarker(m: PlacedMarker) {
+    if (isStock(m.kind)) dispatch({ type: "selectStockEvent", event: m.stockEvent ?? null });
+    else if (m.containerId) dispatch({ type: "selectContainer", id: m.containerId, focusField: isInner(m.kind) ? m.kind : null });
+  }
+
+  function onHandleKeyDown(m: PlacedMarker, e: React.KeyboardEvent<SVGGElement>) {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      selectMarker(m);
+      return;
+    }
+    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || isStock(m.kind)) return;
+    const origin = containers.find((c) => c.id === m.containerId);
+    if (!origin) return;
+    e.preventDefault();
+    const kind = m.kind as ContainerEventType;
+    const step = (e.shiftKey ? 7 : 1) * (e.key === "ArrowLeft" ? -1 : 1);
+    dispatch({ type: "upsertContainer", container: applyMarkerDrag(origin, kind, markerDay(origin, kind, settings) + step, settings) });
+  }
+
   function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
     const g = gesture.current;
     if (!g || g.pointerId !== e.pointerId) return;
@@ -203,9 +223,7 @@ export default function Timeline({ projection, containers, settings, viewRange }
       onBackgroundClick(e);
       return;
     }
-    const m = g.marker;
-    if (isStock(m.kind)) dispatch({ type: "selectStockEvent", event: m.stockEvent ?? null });
-    else if (m.containerId) dispatch({ type: "selectContainer", id: m.containerId, focusField: isInner(m.kind) ? m.kind : null });
+    selectMarker(g.marker);
   }
 
   function onPointerCancel(e: React.PointerEvent<SVGSVGElement>) {
@@ -284,6 +302,7 @@ export default function Timeline({ projection, containers, settings, viewRange }
             layout={layout}
             xm={xm}
             onHandlePointerDown={onHandlePointerDown}
+            onHandleKeyDown={onHandleKeyDown}
           />
         </svg>
       )}
