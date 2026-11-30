@@ -27,3 +27,4 @@ Scripts: `npm run dev` · `npm run build` · `npm run lint` · `npm test`.
 - `docs/domain-model.md`: entities, fields, defaults, simulation and auto-plan rules. **Read this before touching the engine.**
 - `docs/timeline-ui.md`: timeline layout, zoom/pan, markers, dragging, selection form, toolbar.
 - `docs/architecture.md`: folder layout, state, storage, scenarios, import/export, testing.
+- `docs/sprints.md`: build order, sprint scopes and done criteria, open questions.

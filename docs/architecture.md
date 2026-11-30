@@ -50,7 +50,7 @@ lib/
   - Charges on the 1st of the month (none for a start month that begins after the 1st).
   - Cash-in delayed by the payment terms.
   - Payments before `startDate` skipped.
-  - Auto-plan: latest order date, the `late` flag, manual containers kept, and termination when the rate or template cartons are 0.
+  - Auto-plan: latest order date, the `isLate` flag, manual containers kept, and termination when the rate or template cartons are 0.
   - Input clamping: no NaN or Infinity in the projection.
   - `timeToTarget`, and `requiredCartonsPerWeek` "unreachable" when the margin is ≤ 0.
 - UI is verified manually with `npm run dev`. There are no E2E tests for now.

@@ -32,13 +32,13 @@ The engine turns one **scenario** (settings + containers + monthly overrides) in
 | Field | Default | Notes |
 |---|---|---|
 | `startDate` | today | Simulation day 0. |
-| `horizonMonths` | 24 | Max 36. The horizon ends at `startDate + horizonMonths` months. |
+| `horizonMonths` | 24 | Max 36. The horizon ends at `startDate + horizonMonths` months, and that last day is **included** in the simulation. |
 | `startingCash` | 0 € | Bank balance on `startDate`. |
 | `targetMonthlyCashFlow` | 0 € | Compared to each month's net cash flow. |
 | `defaultMonthlyCharges` | 0 € | Includes everything the user considers a charge (rent, salaries, logistics…). |
 | `defaultCartonsPerWeek` | 0 | Global sales rate. |
 | `fxRate` | 1.08 | USD per EUR. |
-| `safetyStockWeeks` | 4 | Drives low-stock markers and auto-plan. |
+| `safetyStockWeeks` | 4 | Drives low-stock markers and auto-plan. Safety stock threshold = `safetyStockWeeks × defaultCartonsPerWeek`, in cartons. It is **one fixed value** for the whole horizon: monthly sales-rate overrides don't change it. |
 | `customerPaymentDays` | 45 | Delay between a sale and its cash-in. |
 | `productionDays` | 30 | Order → departure from China. |
 | `transitDays` | 45 | Departure → arrival in France. |
@@ -70,6 +70,7 @@ These defaults are placeholders that the user edits. They are not facts about an
 | `productionDays?`, `transitDays?` | Override the settings values. |
 | `depositPct?`, `depositOffsetDays?`, `balanceOffsetDays?`, `freightOffsetDays?`, `dutyOffsetDays?` | Override the settings values. |
 | `autoPlanned` | `true` if auto-plan created it. Set to `false` as soon as the user edits or drags the container. |
+| `isLate` | `true` if auto-plan had to clamp its order date to `startDate`, so a stock-out can't be avoided. Set only by auto-plan and never editable by the user. Reset to `false` together with `autoPlanned`. |
 
 **Storage is offset-based.** Only `orderDate` is absolute. Every other date is derived:
 ```
@@ -93,14 +94,16 @@ Enforced in the forms and re-checked by the engine, which clamps or ignores bad 
 - `horizonMonths` must be between 1 and 36.
 
 ## Daily simulation (`simulate(scenario) → Projection`)
-For each day `d` from `startDate` to the end of the horizon:
+For each day `d` from `startDate` to the end of the horizon, both included:
 1. **Arrivals:** each container arriving on `d` adds a FIFO lot `{containerId, cartons, salePricePerCarton}`.
 2. **Charges (Decided):** charges are debited only on a 1st of the month that falls inside the simulation, using that month's amount. If `startDate` is not a 1st, the start month has no charge, and the first charge is debited on the 1st of the next month.
 3. **Supplier and logistics payments:** debit every deposit, balance, freight and duty payment dated `d`.
 4. **Sales:** demand = `cartonsPerWeek(month of d) / 7`. Sell `min(demand, stock)` FIFO. Revenue is booked as a cash-in on `d + customerPaymentDays`.
 5. **Lost sales (Decided default):** unmet demand is **lost**. It is not backordered. Record it as `lostCartons` and `lostRevenue`.
 6. Record `balance`, `stock`, `cashIn`, `cashOut` and `capitalTied` for `d`.
-   - `capitalTied` = supplier/logistics payments already made for cartons not yet sold (pro rata at landed cost) + the value of sales not yet collected. It is the capital held up on that day.
+   - `capitalTied` (**capital tied up**, also called **capital held up**) = the money already paid for goods that are **not in stock yet**. On day `d`, it is the sum of every deposit, balance, freight and duty payment dated on or before `d` for containers whose arrival is after `d`.
+   - It drops to 0 for a container on its arrival day. Payments dated after the arrival never count.
+   - **Stock is not tied-up capital.** Cartons in stock (initial stock included) and sales not yet collected are excluded.
 
 **Edge cases:**
 - Payments dated before `startDate` are assumed to be already included in `startingCash` and are skipped. Arrivals before `startDate` are assumed to be part of `initialStock`.
@@ -111,7 +114,7 @@ For each day `d` from `startDate` to the end of the horizon:
 - Monthly rows: `{ month, cashIn, cashOut, charges, netCashFlow, vsTarget, cartonsSold, lostCartons, minBalance, maxCapitalTied }`. `netCashFlow` includes charges.
 - Events:
   - Container events `order | deposit | departure | balance | freight | duty | arrival`, each with `{containerId, day, amount?}`.
-  - Stock events `stockout | lowStock`. They are emitted only when the state changes: stock reaches 0 while demand > 0, or stock drops below `safetyStockWeeks × current weekly rate`.
+  - Stock events `stockout | lowStock`. They are emitted only when the state changes: stock reaches 0 while demand > 0, or stock drops below the safety stock threshold (see Settings).
 - Summary:
   - **`timeToTarget`**: the first month whose `netCashFlow` ≥ `targetMonthlyCashFlow`, as a month and a count of months from the start. It is `null` ("not reached") if no month reaches the target.
   - `minBalance` and its date.
@@ -133,9 +136,9 @@ Show it next to the current rate. If the required rate is above the current rate
 ## Auto-plan (`autoPlan(scenario) → Container[]`)
 **Goal:** avoid stock-outs while keeping as little cash as possible tied up. This means ordering each container **as late as possible**.
 1. Remove the containers with `autoPlanned: true`. Keep manual ones.
-2. Simulate. Find the first day `b` where projected stock falls below the safety stock (`safetyStockWeeks × rate`).
-3. Add a template container with `orderDate = b − (productionDays + transitDays)`. If that date is before `startDate`, set it to `startDate` and flag it `late` (a stock-out can't be avoided).
-4. Repeat until the horizon has no breach.
+2. Simulate. Find the first day `b` where projected stock falls below the safety stock threshold (see Settings).
+3. Add a template container with `orderDate = b − (productionDays + transitDays)`. If that date is before `startDate`, set it to `startDate` and set `isLate: true` (a stock-out can't be avoided).
+4. Simulate again and look for the next breach **only after the arrival of the container just added**. This way a late container, which arrives after `b`, doesn't make the loop find the same breach again. Repeat until the rest of the horizon has no breach.
    - Stop immediately if the template has 0 cartons or the sales rate is 0 over the whole horizon.
    - Hard cap: 200 containers, as a guard against an endless loop.
 5. Return the containers and the resulting **average order interval in weeks**, which the UI shows as the answer to "how often should I order?".

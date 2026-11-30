@@ -11,8 +11,8 @@
    - Export JSON, Import JSON.
    - **Wipe all data.** It asks for confirmation, deletes the IndexedDB database, and reloads with an empty default scenario.
 2. **Timeline:** full window width, no side margins, about 50 vh tall. Its lanes, sharing one x axis:
-   - **Balance chart:** daily cash balance line, with the area below 0 € tinted red. A second, dimmer line shows `capitalTied` (capital held up).
-   - **Stock lane:** thin area showing cartons in stock, with the safety-stock threshold drawn as a dashed line.
+   - **Balance chart:** daily cash balance line, with the area below 0 € tinted red. A second, dimmer line shows `capitalTied`: money already paid for goods not in stock yet (see `domain-model.md`). Stock is not tied-up capital.
+   - **Stock lane:** thin area showing cartons in stock, with the safety stock threshold drawn as a flat dashed line (it doesn't change with the monthly overrides).
    - **Month strip:** one cell per month showing its net cash flow, green if ≥ target and red if < target.
    - **Axis:** month gridlines. Day ticks are added when zoomed in far enough.
    - The y scales of the balance chart and the stock lane fit the data in the visible range.
