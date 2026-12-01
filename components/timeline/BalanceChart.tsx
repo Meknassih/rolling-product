@@ -13,14 +13,16 @@ interface Props {
   band: Band;
   width: number;
   xm: XMap;
+  /** Day under the cursor: draws a dot on each line. */
+  hoverDay?: DayNumber | null;
 }
 
 /** Daily cash balance (red tint below 0 €) and the dimmer capital-tied line. */
-export default function BalanceChart({ daily, startDay, band, width, xm }: Props) {
+export default function BalanceChart({ daily, startDay, band, width, xm, hoverDay = null }: Props) {
   const clipId = useId();
   const { view } = xm;
 
-  const { balancePts, capitalPts, y, ticks } = useMemo(() => {
+  const { balancePath, balanceArea, capitalPath, y, ticks } = useMemo(() => {
     const [from, to] = visibleSlice(daily.length, startDay, view.start, view.end);
     const slice = daily.slice(from, to);
     const [lo, hi] = paddedExtent(
@@ -29,10 +31,19 @@ export default function BalanceChart({ daily, startDay, band, width, xm }: Props
     );
     const y = scaleLinear().domain([lo, hi]).range([band.top + band.height - 4, band.top + 6]);
     const toPts = (key: "balance" | "capitalTied"): XY[] => slice.map((p) => ({ x: xm.x(mid(p.day)), y: y(p[key]) }));
-    return { balancePts: decimate(toPts("balance")), capitalPts: decimate(toPts("capitalTied")), y, ticks: y.ticks(4) };
+    const balancePts = decimate(toPts("balance"));
+    // Built here so a hover re-render doesn't rebuild the paths.
+    return {
+      balancePath: linePath(balancePts),
+      balanceArea: areaPath(balancePts, y(0)),
+      capitalPath: linePath(decimate(toPts("capitalTied"))),
+      y,
+      ticks: y.ticks(4),
+    };
   }, [daily, startDay, view.start, view.end, band.top, band.height, xm]);
 
   const zeroY = y(0);
+  const hover = hoverDay !== null ? daily[hoverDay - startDay] : undefined;
   const bottom = band.top + band.height;
 
   return (
@@ -52,9 +63,23 @@ export default function BalanceChart({ daily, startDay, band, width, xm }: Props
         </g>
       ))}
 
-      <path d={areaPath(balancePts, zeroY)} fill="var(--color-negative)" fillOpacity={0.22} clipPath={`url(#${clipId})`} />
-      <path d={linePath(capitalPts)} fill="none" stroke="var(--color-capital-tied)" strokeWidth={1.25} strokeDasharray="4 3" />
-      <path d={linePath(balancePts)} fill="none" stroke="var(--color-balance-line)" strokeWidth={1.5} />
+      <path d={balanceArea} fill="var(--color-negative)" fillOpacity={0.22} clipPath={`url(#${clipId})`} />
+      <path d={capitalPath} fill="none" stroke="var(--color-capital-tied)" strokeWidth={1.25} strokeDasharray="4 3" />
+      <path d={balancePath} fill="none" stroke="var(--color-balance-line)" strokeWidth={1.5} />
+
+      {hover && (
+        <g data-testid="balance-hover">
+          <circle cx={xm.x(mid(hover.day))} cy={y(hover.capitalTied)} r={3} fill="var(--color-capital-tied)" stroke="var(--color-surface)" strokeWidth={1.5} />
+          <circle
+            cx={xm.x(mid(hover.day))}
+            cy={y(hover.balance)}
+            r={3.5}
+            fill={hover.balance < 0 ? "var(--color-negative)" : "var(--color-balance-line)"}
+            stroke="var(--color-surface)"
+            strokeWidth={1.5}
+          />
+        </g>
+      )}
 
       <g fontSize={10} fill="var(--color-muted)">
         <text x={width - 6} y={band.top + 12} textAnchor="end">

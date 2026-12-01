@@ -18,6 +18,10 @@
    - **Month strip:** one cell per month showing its net cash flow, green if ≥ target and red if < target.
    - **Axis:** month gridlines. Day ticks are added when zoomed in far enough.
    - The y scales of the balance chart and the stock lane fit the data in the visible range.
+   - **Hover readout:** hovering the lanes (balance chart down to the axis, not the marker handles) shows the exact values of the day under the cursor:
+     - A dashed vertical crosshair at that day, from the balance chart through the month strip, and a dot on each line (balance, capital tied up, stock).
+     - A tooltip beside the crosshair: date, balance (red below 0 €), capital tied up, stock in cartons (amber "below safety", red "out" at 0 with demand that day), and the month's net cash flow with its difference vs target. It flips to the left near the right edge.
+     - Values are end-of-day. Nothing is shown outside the simulated days, while panning or dragging (the drag tooltip replaces it), or after the pointer leaves the timeline. Zooming with a still cursor refreshes it.
 3. **Collapsible "Settings" panel** (collapsed by default). It edits the starting values and every default from `domain-model.md` → Settings:
    - Start date, horizon, starting cash, target, monthly charges, sales rate.
    - FX rate, safety stock, customer payment days.

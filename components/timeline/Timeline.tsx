@@ -4,15 +4,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { toIso } from "@/lib/engine/dates";
 import { deriveContainer } from "@/lib/engine/derive";
 import type { Container, ContainerEventType, Projection, Settings } from "@/lib/engine/types";
-import { formatDay, formatEur } from "@/lib/format";
+import { formatCartons, formatDay, formatEur, formatMonth, formatSignedEur } from "@/lib/format";
 import { applyMarkerDrag, markerDay } from "@/lib/timeline/drag";
+import { hoverReadout } from "@/lib/timeline/hover";
 import { isInner, isStock } from "@/lib/timeline/markers";
 import type { ViewRange } from "@/lib/state/reducer";
 import { dispatch, useAppState } from "@/lib/state/store";
 import { clampRange, fullRange, pan, viewBounds, wheelFactor, zoomAt, type Bounds } from "@/lib/timeline/view";
 import Axis from "./Axis";
 import BalanceChart from "./BalanceChart";
-import { computeLayout, xMap, type XMap } from "./layout";
+import { computeLayout, mid, xMap, type XMap } from "./layout";
 import Markers, { type PlacedMarker } from "./Markers";
 import { MARKER_NAME } from "./markerStyle";
 import MonthStrip from "./MonthStrip";
@@ -76,6 +77,8 @@ export default function Timeline({ projection, containers, settings, viewRange }
   const svgRef = useRef<SVGSVGElement>(null);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const [tip, setTip] = useState<DragTip | null>(null);
+  /** Pointer x (px) while hovering the lanes with no gesture. Kept in px so zoom and edits refresh the readout. */
+  const [hoverX, setHoverX] = useState<number | null>(null);
   const selectedId = useAppState((s) => s.ui.selectedContainerId);
   const selectedStockEvent = useAppState((s) => s.ui.selectedStockEvent);
 
@@ -138,6 +141,7 @@ export default function Timeline({ projection, containers, settings, viewRange }
 
   function capture(e: React.PointerEvent) {
     svgRef.current?.setPointerCapture(e.pointerId);
+    setHoverX(null);
   }
 
   function onBackgroundPointerDown(e: React.PointerEvent<SVGRectElement>) {
@@ -180,9 +184,20 @@ export default function Timeline({ projection, containers, settings, viewRange }
     dispatch({ type: "upsertContainer", container: applyMarkerDrag(origin, kind, markerDay(origin, kind, settings) + step, settings) });
   }
 
+  /** Hover readout over the chart lanes, month strip and axis; not over the marker handles. */
+  function updateHover(e: React.PointerEvent) {
+    const p = localPoint(e);
+    const inLanes = p.y >= layout.balance.top && p.y <= layout.axis.top + layout.axis.height && p.x >= 0 && p.x <= size.width;
+    setHoverX(inLanes ? p.x : null);
+  }
+
   function onPointerMove(e: React.PointerEvent<SVGSVGElement>) {
     const g = gesture.current;
-    if (!g || g.pointerId !== e.pointerId) return;
+    if (!g) {
+      if (e.pointerType !== "touch") updateHover(e);
+      return;
+    }
+    if (g.pointerId !== e.pointerId) return;
     const dx = e.clientX - g.x0;
     if (!g.moved && Math.abs(dx) < DRAG_THRESHOLD_PX) return;
     if (g.type === "pan") {
@@ -250,6 +265,9 @@ export default function Timeline({ projection, containers, settings, viewRange }
   }
 
   const { width, height } = size;
+  const readout = hoverX !== null ? hoverReadout(projection, xm.day(hoverX)) : null;
+  const hoverDay = readout?.day ?? null;
+  const crossX = readout ? xm.x(mid(readout.day)) : 0;
   const outsideLeft = Math.max(0, xm.x(startDay));
   const outsideRight = Math.min(width, xm.x(endDay + 1));
 
@@ -272,6 +290,7 @@ export default function Timeline({ projection, containers, settings, viewRange }
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerCancel}
+          onPointerLeave={() => setHoverX(null)}
         >
           <rect
             x={0}
@@ -290,8 +309,28 @@ export default function Timeline({ projection, containers, settings, viewRange }
               <rect x={outsideRight} y={0} width={width - outsideRight} height={layout.axis.top} fill="var(--color-background)" fillOpacity={0.55} />
             )}
             <Axis xm={xm} width={width} gridTop={layout.balance.top} band={layout.axis} />
-            <BalanceChart daily={projection.daily} startDay={startDay} band={layout.balance} width={width} xm={xm} />
-            <StockLane daily={projection.daily} startDay={startDay} safetyStock={projection.safetyStock} band={layout.stock} width={width} xm={xm} />
+            {readout && (
+              <line
+                x1={crossX}
+                x2={crossX}
+                y1={layout.balance.top}
+                y2={layout.months.top + layout.months.height}
+                stroke="var(--color-muted)"
+                strokeOpacity={0.6}
+                strokeDasharray="2 3"
+                data-testid="hover-crosshair"
+              />
+            )}
+            <BalanceChart daily={projection.daily} startDay={startDay} band={layout.balance} width={width} xm={xm} hoverDay={hoverDay} />
+            <StockLane
+              daily={projection.daily}
+              startDay={startDay}
+              safetyStock={projection.safetyStock}
+              band={layout.stock}
+              width={width}
+              xm={xm}
+              hoverDay={hoverDay}
+            />
             <MonthStrip monthly={projection.monthly} startDay={startDay} endDay={endDay} band={layout.months} xm={xm} />
           </g>
           <Markers
@@ -305,6 +344,9 @@ export default function Timeline({ projection, containers, settings, viewRange }
             onHandleKeyDown={onHandleKeyDown}
           />
         </svg>
+      )}
+      {readout && !tip && (
+        <HoverTooltip readout={readout} safetyStock={projection.safetyStock} x={crossX} width={width} top={layout.balance.top + 22} />
       )}
       {tip && (
         <div
@@ -322,6 +364,73 @@ export default function Timeline({ projection, containers, settings, viewRange }
               {l}
             </div>
           ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const READOUT_WIDTH = 220;
+
+function Row({ swatch, label, value, valueClass }: { swatch: string; label: string; value: string; valueClass?: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <span className="inline-block h-2 w-2 shrink-0 rounded-full" style={{ background: swatch }} />
+      <span className="text-muted">{label}</span>
+      <span className={`ml-auto pl-3 tabular-nums ${valueClass ?? ""}`}>{value}</span>
+    </div>
+  );
+}
+
+/** Exact values of every lane at the hovered day. Sits beside the crosshair, flipped left near the right edge. */
+function HoverTooltip({
+  readout,
+  safetyStock,
+  x,
+  width,
+  top,
+}: {
+  readout: NonNullable<ReturnType<typeof hoverReadout>>;
+  safetyStock: number;
+  x: number;
+  width: number;
+  top: number;
+}) {
+  const { day, point, month } = readout;
+  const flip = x > width - READOUT_WIDTH - 24;
+  // Same as the engine's "out" state: no stock while there is demand that day.
+  const outOfStock = point.stock <= 0 && point.sold + point.lost > 0;
+  const lowStock = !outOfStock && point.stock < safetyStock;
+  return (
+    <div
+      role="tooltip"
+      data-testid="hover-tooltip"
+      className="pointer-events-none absolute z-10 rounded border border-border bg-surface-raised/95 px-2 py-1.5 text-xs shadow-lg"
+      style={{ width: READOUT_WIDTH, top, left: flip ? undefined : x + 12, right: flip ? width - x + 12 : undefined }}
+    >
+      <div className="mb-1 font-medium">{formatDay(day)}</div>
+      <Row
+        swatch="var(--color-balance-line)"
+        label="Balance"
+        value={formatEur(point.balance)}
+        valueClass={point.balance < 0 ? "text-negative" : undefined}
+      />
+      <Row swatch="var(--color-capital-tied)" label="Capital tied up" value={formatEur(point.capitalTied)} />
+      <Row
+        swatch="var(--color-stock-area)"
+        label={outOfStock ? "Stock · out" : lowStock ? "Stock · below safety" : "Stock"}
+        value={`${formatCartons(point.stock)} ctn`}
+        valueClass={outOfStock ? "text-marker-stockout" : lowStock ? "text-marker-low-stock" : undefined}
+      />
+      {month && (
+        <div className="mt-1 border-t border-border pt-1">
+          <Row
+            swatch={month.vsTarget >= 0 ? "var(--color-positive)" : "var(--color-negative)"}
+            label={`${formatMonth(month.month)} net`}
+            value={formatSignedEur(month.netCashFlow)}
+            valueClass={month.vsTarget >= 0 ? "text-positive" : "text-negative"}
+          />
+          <div className="pl-4 text-right tabular-nums text-muted">{formatSignedEur(month.vsTarget)} vs target</div>
         </div>
       )}
     </div>
